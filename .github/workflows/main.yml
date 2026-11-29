@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,11 +19,16 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-37 build-tools;37.0.0'
       - name: Configurar Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.3'
+      - name: Validar versões do ambiente
+        run: |
+          java -version
+          gradle --version
+          sdkmanager --list_installed
       - name: Rodar testes unitários
         run: gradle testDebugUnitTest --no-daemon --stacktrace
       - name: Compilar APK debug
