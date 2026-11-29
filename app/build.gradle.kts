@@ -5,7 +5,13 @@ plugins {
 
 android {
     namespace = "com.kaikodev.ramreset"
-    compileSdk = 37
+
+    // Compose BOM 2026.11.01 is built against Android API 37.1.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
