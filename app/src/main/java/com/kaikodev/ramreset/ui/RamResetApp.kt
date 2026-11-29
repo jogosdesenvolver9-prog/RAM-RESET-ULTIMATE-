@@ -41,6 +41,7 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
  val report by viewModel.result.collectAsStateWithLifecycle()
  val busy by viewModel.busy.collectAsStateWithLifecycle()
  val gameMode by viewModel.gameProfile.collectAsStateWithLifecycle()
+ val message by viewModel.message.collectAsStateWithLifecycle()
  var page by remember{mutableStateOf(Page.HOME)}
  var settings by remember{mutableStateOf(false)}
  var resumed by remember{mutableStateOf(true)}
@@ -52,10 +53,15 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
    colors=NavigationBarItemDefaults.colors(selectedIconColor=Forest,selectedTextColor=Forest,indicatorColor=Sage,unselectedIconColor=Muted,unselectedTextColor=Muted))}
  }}){padding->
   LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   item{Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-    Column{Text("KAIKODEV",color=Forest,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-     Text(if(settings)"Preferências" else when(page){Page.HOME->"Visão geral";Page.MEMORY->"Memória";Page.RESET->"Otimização";Page.DEVICE->"Dispositivo";Page.HISTORY->"Histórico"},color=Ink,fontSize=27.sp,fontWeight=FontWeight.Bold)}
-    Surface(shape=CircleShape,color=Sage){IconButton(onClick={settings=!settings}){Icon(if(settings)Icons.Default.Close else Icons.Default.Tune,null,tint=Forest)}}
+   item{Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+     Column{Text("KAIKODEV",color=Forest,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+      Text(if(settings)"Preferências" else when(page){Page.HOME->"Visão geral";Page.MEMORY->"Memória";Page.RESET->"Otimização";Page.DEVICE->"Dispositivo";Page.HISTORY->"Histórico"},color=Ink,fontSize=27.sp,fontWeight=FontWeight.Bold)}
+     Surface(shape=CircleShape,color=Sage){IconButton(onClick={settings=!settings}){Icon(if(settings)Icons.Default.Close else Icons.Default.Tune,null,tint=Forest)}}
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+     repeat(5){index->Surface(Modifier.weight(if(index==0)2f else 1f).height(4.dp),shape=CircleShape,color=if(index%2==0)Forest else NavyStripe){}}
+    }
    }}
    if(settings){
     item{InfoCard("Seus diagnósticos são processados localmente. Nenhuma métrica é enviada para servidores.")}
@@ -65,9 +71,11 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
    }else when(page){
     Page.HOME->{
      item{HeroCard(s)}
-     item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Disponível",bytes(s.availableRam),Modifier.weight(1f));Metric("Total",bytes(s.totalRam),Modifier.weight(1f))}}
+     item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Disponível",bytes(s.availableRam),Modifier.weight(1f));Metric("RAM total",bytes(s.totalRam),Modifier.weight(1f))}}
+     item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Armazenamento livre",bytes(s.storageAvailable),Modifier.weight(1f));Metric("Cache deste app",bytes(s.cacheBytes),Modifier.weight(1f))}}
      item{Heading("Estado do dispositivo","Leituras atuais fornecidas pelo Android")}
      item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Bateria",s.batteryPercent?.toString()?.plus("%")?:"—",Modifier.weight(1f));Metric("Temperatura",s.batteryTemperatureC?.let{String.format(Locale.getDefault(),"%.1f °C",it)}?:"—",Modifier.weight(1f))}}
+     item{Detail("Alimentação",s.batteryStatus,"Estado informado pelo controlador de bateria.")}
      item{ActionCard("Análise de memória","Veja pressão, swap e uso do processo.","Abrir monitor"){page=Page.MEMORY}}
      item{Text("Atualizado "+clock(s.timeMillis)+" • atualiza enquanto esta tela está aberta",color=Muted,fontSize=11.sp)}
     }
@@ -99,11 +107,20 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
       item{InfoCard(r.actions.joinToString(" • "))}
       item{InfoCard("Limitações: "+r.limitations.joinToString(" • "),true)}
      }
+     message?.let{notice->item{InfoCard(notice,true)}}
      item{InfoCard("Não força coleta de lixo, não mata processos alheios, não altera ZRAM, swap, CPU ou kernel.")}
     }
     Page.DEVICE->{
+     item{Heading("Identificação do aparelho","Informações reais lidas do Android")}
+     item{Detail("Fabricante e modelo",s.deviceManufacturer+" "+s.deviceModel,"Identificação reportada pelo sistema; alguns fabricantes personalizam esses dados.")}
+     item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Android",s.androidVersion,Modifier.weight(1f));Metric("API",s.apiLevel.toString(),Modifier.weight(1f))}}
+     item{Detail("Patch de segurança",s.securityPatch,"Data reportada pelo sistema. Não representa uma análise antivírus.")}
+     item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Núcleos visíveis",s.cpuCores.toString(),Modifier.weight(1f));Metric("Arquitetura",s.cpuAbi,Modifier.weight(1f))}}
      item{Heading("Condição do aparelho","Bateria, temperatura e armazenamento")}
      item{Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Metric("Bateria",s.batteryPercent?.toString()?.plus("%")?:"—",Modifier.weight(1f));Metric("Temp. bateria",s.batteryTemperatureC?.let{String.format(Locale.getDefault(),"%.1f °C",it)}?:"—",Modifier.weight(1f))}}
+     item{Detail("Estado de carga",s.batteryStatus,"Situação atual reportada pelo hardware.")}
+     item{Detail("Condição reportada da bateria",s.batteryHealth,"Não substitui um diagnóstico técnico ou teste de capacidade.")}
+     item{Detail("Tecnologia da bateria",s.batteryTechnology,"Informação fornecida pelo controlador, quando disponível.")}
      item{Detail("Estado térmico do Android",s.thermalLabel,"Status oficial disponível a partir do Android 10; pode variar por fabricante.")}
      item{Detail("Armazenamento disponível",bytes(s.storageAvailable),"Espaço livre no volume que contém os arquivos privados do app.")}
      item{Detail("Armazenamento total do volume",bytes(s.storageTotal),"Não é uma varredura de todos os volumes do aparelho.")}
@@ -117,10 +134,16 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
        Switch(checked=gameMode,onCheckedChange=viewModel::setGameProfile)}
       Text("Não promete aumento de FPS nem altera jogos externos. Não mantém serviço em segundo plano.",color=Muted,fontSize=11.sp)
      }}}
-     item{Heading("Atalhos oficiais","Gerencie o aparelho pelo Android")}
-     item{ActionCard("Gerenciar aplicativos","Permissões, armazenamento e notificações.","Abrir"){context.startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))}}
-     item{ActionCard("Configurações de bateria","Controles e informações do sistema.","Abrir"){runCatching{context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))}.onFailure{context.startActivity(Intent(Settings.ACTION_SETTINGS))}}}
-     item{ActionCard("Configurações deste app","Dados e permissões do RAM RESET.","Abrir"){openAppSettings(context)}}
+     item{Heading("Rede","Conexão ativa reportada pelo Android")}
+     item{Detail("Tipo de conexão",s.networkType,if(s.networkMetered)"Rede marcada como tarifada pelo sistema." else "O estado tarifado pode depender da operadora e da configuração de rede.")}
+     item{Heading("Ferramentas oficiais do Android","Ações que abrem as telas de manutenção do sistema")}
+     item{ActionCard("Armazenamento do aparelho","Revise espaço ocupado e opções de limpeza do próprio Android.","Abrir"){runCatching{context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))}.onFailure{context.startActivity(Intent(Settings.ACTION_SETTINGS))}}}
+     item{ActionCard("Gerenciar todos os aplicativos","Abra detalhes de apps e veja os controles de armazenamento.","Abrir"){context.startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))}}
+     item{ActionCard("Bateria e economia de energia","Veja consumo e opções oficiais de economia.","Abrir"){runCatching{context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))}.onFailure{context.startActivity(Intent(Settings.ACTION_SETTINGS))}}}
+     item{ActionCard("Wi-Fi e rede","Abra as configurações de conectividade.","Abrir"){context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))}}
+     item{ActionCard("Tela e brilho","Ajuste brilho e opções visuais pelo Android.","Abrir"){context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))}}
+     item{ActionCard("Informações do telefone","Acesse os dados e atualizações disponíveis do dispositivo.","Abrir"){runCatching{context.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))}.onFailure{context.startActivity(Intent(Settings.ACTION_SETTINGS))}}}
+     item{ActionCard("Configurações deste app","Dados, permissões e armazenamento do RAM RESET.","Abrir"){openAppSettings(context)}}
      item{Heading("Análise de aplicativos","Transparência sobre limites do Android")}
      item{InfoCard("O Android não disponibiliza o consumo de RAM de todos os apps para aplicativos comuns. O RAM RESET não inventa números nem solicita acesso amplo à lista de apps. Use as configurações do sistema para consultar cada aplicativo.")}
     }
@@ -149,7 +172,7 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
    }
    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(20.dp)){
     Box(Modifier.size(108.dp),contentAlignment=Alignment.Center){
-     CircularProgressIndicator(progress={s.usedPercent/100f},modifier=Modifier.fillMaxSize(),strokeWidth=9.dp,color=Color(0xFFB8D8C4),trackColor=Color.White.copy(alpha=.18f),strokeCap=StrokeCap.Round)
+     CircularProgressIndicator(progress={s.usedPercent/100f},modifier=Modifier.fillMaxSize(),strokeWidth=9.dp,color=Color(0xFFB8CDE8),trackColor=Color.White.copy(alpha=.18f),strokeCap=StrokeCap.Round)
      Column(horizontalAlignment=Alignment.CenterHorizontally){Text(s.usedPercent.toString()+"%",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold);Text("estimado",color=Color.White.copy(alpha=.75f),fontSize=10.sp)}
     }
     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -157,6 +180,9 @@ private enum class Page(val label:String,val icon:androidx.compose.ui.graphics.v
      Text("disponíveis",color=Color.White.copy(alpha=.78f),fontSize=12.sp)
      Text("de "+bytes(s.totalRam)+" no total",color=Color.White.copy(alpha=.72f),fontSize=11.sp)
     }
+   }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+    repeat(4){index->Surface(Modifier.weight(if(index==0)2f else 1f).height(3.dp),shape=CircleShape,color=Color.White.copy(alpha=if(index%2==0).32f else .14f)){}}
    }
    HorizontalDivider(color=Color.White.copy(alpha=.2f))
    Text(if(s.lowMemory)"O Android sinalizou pouca memória." else "Leitura atual fornecida pelo Android.",color=Color.White.copy(alpha=.85f),fontSize=11.sp)
