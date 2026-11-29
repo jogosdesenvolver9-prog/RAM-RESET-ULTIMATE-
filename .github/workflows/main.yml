@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,11 +17,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Configurar Android SDK
+      - name: Configurar ferramentas Android
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: 'platform-tools platforms;android-37 build-tools;37.0.0'
+          packages: 'platform-tools build-tools;37.0.0'
+      - name: Instalar plataforma Android API 37.1
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --channel=3 --install "platforms;android-37.1"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
       - name: Configurar Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4
         with:
